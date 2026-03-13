@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <title>Galaxy Volume Controller</title>
+
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: Segoe UI;
+            background: #020617;
+            color: white;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+
+        /* background canvas */
+
+        canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            z-index: -1;
+        }
+
+        /* control panel */
+
+        .panel {
+            width: 420px;
+            padding: 40px;
+            border-radius: 25px;
+            background: rgba(255, 255, 255, 0.08);
+            backdrop-filter: blur(20px);
+            box-shadow:
+                0 10px 40px rgba(0, 0, 0, 0.6),
+                inset 0 0 30px rgba(255, 255, 255, 0.05);
+            text-align: center;
+        }
+
+        /* titles */
+
+        .title {
+            font-size: 30px;
+            margin-bottom: 10px;
+        }
+
+        .subtitle {
+            opacity: 0.7;
+            margin-bottom: 20px;
+        }
+
+        /* volume text */
+
+        #volumeText {
+            font-size: 34px;
+            font-weight: bold;
+            margin-bottom: 20px;
+        }
+
+        /* control area */
+
+        .controlArea {
+            width: 320px;
+            height: 320px;
+            margin: auto;
+            border-radius: 20px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            position: relative;
+        }
+
+        /* glowing globe */
+
+        #ball {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+
+            background:
+                radial-gradient(circle at 30% 30%, #4facfe, #00f2fe, #001f3f);
+
+            position: absolute;
+            left: 130px;
+            top: 130px;
+
+            box-shadow:
+                0 0 25px #00f2fe,
+                0 0 70px rgba(0, 242, 254, 0.7);
+        }
+
+        /* volume bar */
+
+        .bar {
+            margin-top: 25px;
+            height: 12px;
+            width: 100%;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        #progress {
+            height: 100%;
+            width: 50%;
+            background: linear-gradient(90deg, #00f2fe, #4facfe);
+        }
+    </style>
+</head>
+
+<body>
+
+    <canvas id="galaxy"></canvas>
+
+    <div class="panel">
+
+        <div class="title">Galaxy Volume</div>
+        <div class="subtitle">Magnetic particles react to your cursor</div>
+
+        <div id="volumeText">50</div>
+
+        <div class="controlArea">
+            <div id="ball"></div>
+        </div>
+
+        <div class="bar">
+            <div id="progress"></div>
+        </div>
+
+    </div>
+
+    <script>
+
+        /* ---------------- GALAXY PARTICLES ---------------- */
+
+        const canvas = document.getElementById("galaxy");
+        const ctx = canvas.getContext("2d");
+
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        let particles = [];
+        let mouse = { x: 0, y: 0 };
+
+        document.addEventListener("mousemove", (e) => {
+            mouse.x = e.x;
+            mouse.y = e.y;
+        });
+
+        /* create many particles */
+
+        for (let i = 0; i < 600; i++) {
+
+            particles.push({
+
+                x: Math.random() * canvas.width,
+                y: Math.random() * canvas.height,
+
+                vx: (Math.random() - 0.5) * 1.2,
+                vy: (Math.random() - 0.5) * 1.2,
+
+                size: Math.random() * 1.5 + 0.4
+
+            });
+
+        }
+
+        function animate() {
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            for (let p of particles) {
+
+                /* magnetic attraction */
+
+                let dx = mouse.x - p.x;
+                let dy = mouse.y - p.y;
+
+                let dist = Math.sqrt(dx * dx + dy * dy);
+
+                if (dist < 160) {
+
+                    p.x += dx * 0.08;
+                    p.y += dy * 0.08;
+
+                }
+
+                /* movement */
+
+                p.x += p.vx;
+                p.y += p.vy;
+
+                /* wrap edges */
+
+                if (p.x < 0) p.x = canvas.width;
+                if (p.x > canvas.width) p.x = 0;
+
+                if (p.y < 0) p.y = canvas.height;
+                if (p.y > canvas.height) p.y = 0;
+
+                /* draw */
+
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+
+                ctx.fillStyle = "rgba(0,255,255,0.9)";
+                ctx.shadowColor = "#00ffff";
+                ctx.shadowBlur = 10;
+
+                ctx.fill();
+
+            }
+
+            requestAnimationFrame(animate);
+
+        }
+
+        animate();
+
+        /* ---------------- GRAVITY VOLUME ---------------- */
+
+        const ball = document.getElementById("ball");
+        const volumeText = document.getElementById("volumeText");
+        const progress = document.getElementById("progress");
+
+        let x = 130;
+        let y = 130;
+
+        document.addEventListener("mousemove", async (e) => {
+
+            x += e.movementX * 0.5;
+            y += e.movementY * 0.5;
+
+            if (x < 0) x = 0;
+            if (x > 260) x = 260;
+
+            if (y < 0) y = 0;
+            if (y > 260) y = 260;
+
+            ball.style.left = x + "px";
+            ball.style.top = y + "px";
+
+            let volume = Math.floor((260 - y) / 260 * 100);
+
+            volumeText.innerText = volume;
+
+            progress.style.width = volume + "%";
+
+            await fetch("/volume", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({ volume: volume })
+            });
+
+        });
+
+    </script>
+
+</body>
+
+</html>
